@@ -1,0 +1,78 @@
+# T3Time 多股票回测配置 - 10 只股票, 2025 年测试集
+# =============================================================
+
+global:
+  initial_capital: 1000000
+  commission_rate: 0.0003
+  slippage: 0.0001
+  risk_free_rate: 0.03
+  log_level: INFO
+
+data_source:
+  name: t3time_csv
+  params:
+    csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+    price_csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025_simple.csv
+    split: test
+    year: 2025
+    symbols:
+      - 000001.SZ
+      - 000002.SZ
+      - 000004.SZ
+      - 000006.SZ
+      - 000007.SZ
+      - 000008.SZ
+      - 000063.SZ
+      - 000066.SZ
+      - 000069.SZ
+      - 000088.SZ
+    seq_len: 96
+    pred_len: 96
+
+strategies:
+  - name: t3time
+    params:
+      csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+      embeddings_dir: ./data/embeddings/test
+      t3time_model_dir: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B
+      model_path: ./models/best_model.pth
+      split: test
+      seq_len: 96
+      pred_len: 96
+      num_nodes: 358
+      d_llm: 1024
+      channel: 64
+      e_layer: 2
+      d_layer: 2
+      d_ff: 512
+      head: 8
+      dropout_n: 0.2
+      confidence_threshold: 0.40
+      prediction_threshold: 0.001
+      device: cuda
+
+risk_manager:
+  name: simple
+  params:
+    risk_per_trade: 0.02
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+    max_positions: 10
+    max_drawdown_pct: 0.30
+
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+
+analyzers:
+  - name: performance
+    params:
+      risk_free_rate: 0.03
+
+output:
+  console: true
+  json_path: output/t3time_multistock_10_2025_report.json
+  html_report: output/t3time_multistock_10_2025_report.html
+  multi_stock_report: output/t3time_multistock_10_2025_dashboard.html

@@ -1,0 +1,52 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+analyzers:
+- name: performance
+  params:
+    risk_free_rate: 0.03
+data_source:
+  name: multistock_csv
+  params:
+    csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025_simple.csv
+    split: test
+    symbols:
+    - 000001.SZ
+    - 000002.SZ
+    - 000004.SZ
+    - 000006.SZ
+    - 000007.SZ
+    - 000008.SZ
+    - 000063.SZ
+    - 000066.SZ
+    - 000069.SZ
+    - 000088.SZ
+    year: 2025
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+global:
+  commission_rate: 0.0003
+  initial_capital: 1000000
+  log_level: INFO
+  risk_free_rate: 0.03
+  slippage: 0.0001
+output:
+  console: true
+  html_report: output/bollinger_multistock_10_2025_report.html
+  json_path: output/bollinger_multistock_10_2025_report.json
+  multi_stock_report: output/bollinger_multistock_10_2025_dashboard.html
+risk_manager:
+  name: simple
+  params:
+    max_drawdown_pct: 0.3
+    max_positions: 10
+    risk_per_trade: 0.02
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+strategies:
+- name: bollinger
+  params:
+    max_holding_days: 20
+    period: 20
+    std_dev: 2.0

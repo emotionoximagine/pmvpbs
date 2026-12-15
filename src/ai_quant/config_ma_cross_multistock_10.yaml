@@ -1,0 +1,60 @@
+# MA Cross 多股票回测配置 - 10 只股票, 2025 年测试集
+# =============================================================
+
+global:
+  initial_capital: 1000000
+  commission_rate: 0.0003
+  slippage: 0.0001
+  risk_free_rate: 0.03
+  log_level: INFO
+
+data_source:
+  name: multistock_csv
+  params:
+    csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025_simple.csv
+    symbols:
+      - 000001.SZ   # 平安银行
+      - 000002.SZ   # 万科A
+      - 000004.SZ   # 国华网安
+      - 000006.SZ   # 深振业A
+      - 000007.SZ   # 全新好
+      - 000008.SZ   # 神州高铁
+      - 000063.SZ   # 中兴通讯
+      - 000066.SZ   # 中国长城
+      - 000069.SZ   # 华侨城A
+      - 000088.SZ   # 盐田港
+    split: test
+    year: 2025
+
+strategies:
+  - name: ma_cross
+    params:
+      fast_period: 5
+      slow_period: 20
+      max_holding_days: 20
+
+risk_manager:
+  name: simple
+  params:
+    risk_per_trade: 0.02
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+    max_positions: 10
+    max_drawdown_pct: 0.30
+
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+
+analyzers:
+  - name: performance
+    params:
+      risk_free_rate: 0.03
+
+output:
+  console: true
+  json_path: output/macross_multistock_10_2025_report.json
+  html_report: output/macross_multistock_10_2025_report.html
+  multi_stock_report: output/macross_multistock_10_2025_dashboard.html

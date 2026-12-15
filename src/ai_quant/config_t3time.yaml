@@ -1,0 +1,68 @@
+# T3Time 回测配置 - 2025年测试集 + Embedding
+# ==================================================
+
+global:
+  initial_capital: 1000000
+  commission_rate: 0.0003
+  slippage: 0.0001
+  risk_free_rate: 0.03
+  log_level: INFO
+
+data_source:
+  name: t3time_csv
+  params:
+    csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+    price_csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025_simple.csv
+    split: test
+    year: null                  # test 集已覆盖 2025（含 warmup）
+    target_symbol: "000001.SZ"
+    seq_len: 96
+    pred_len: 96
+
+strategies:
+  - name: t3time
+    params:
+      csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+      embeddings_dir: ./data/embeddings/test
+      t3time_model_dir: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B
+      model_path: ./models/best_model.pth
+      split: test
+      seq_len: 96
+      pred_len: 96
+      num_nodes: 358
+      d_llm: 1024
+      channel: 64
+      e_layer: 2
+      d_layer: 2
+      d_ff: 512
+      head: 8
+      dropout_n: 0.2
+      target_node: 0
+      confidence_threshold: 0.40
+      prediction_threshold: 0.001
+      device: cuda
+
+risk_manager:
+  name: simple
+  params:
+    risk_per_trade: 0.02
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+    max_positions: 3
+    max_drawdown_pct: 0.30
+
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+
+analyzers:
+  - name: performance
+    params:
+      risk_free_rate: 0.03
+
+output:
+  console: true
+  json_path: output/t3time_2025_report.json
+  html_report: output/t3time_2025_report.html

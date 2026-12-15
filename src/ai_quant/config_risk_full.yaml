@@ -1,0 +1,320 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+﻿# ============================================================
+# ai_quant/config_risk_full.yaml
+# 量化交易系统框架 - 完整生产级风控配置
+# 覆盖六大维度：事前 / 止损止盈 / 熔断 / 组合 / 异常 / 告警
+# 使用方式：python -m ai_quant.main src/ai_quant/config_risk_full.yaml
+# ============================================================
+
+global:
+  initial_capital: 1000000
+  commission_rate: 0.0003
+  slippage: 0.0001
+  risk_free_rate: 0.03
+  log_level: INFO
+
+data_source:
+  name: sqlite
+  params:
+    db_path: ./data/hs300_daily_2025.db
+    table_name: daily
+    symbol: null
+
+strategies:
+  - name: ma_cross
+    params:
+      fast_period: 5
+      slow_period: 20
+
+# ============================================================
+# 风控配置 - 核心
+# ============================================================
+risk_manager:
+  name: composite
+  params:
+    # Legacy flat params — kept for backward compatibility
+    risk_per_trade: 0.01
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+    max_positions: 10
+    max_drawdown_pct: 0.15
+
+  # --- ① 事前风控：交易发生前的检查 ---
+  full_params:
+    enabled: true
+    fail_safe: deny                       # 规则冲突兜底：deny | allow | warn
+    audit_log: ./logs/risk_audit.log     # 风控审计日志
+    log_blocked_signals: true            # 记录被拦截的信号
+    log_passed_orders: false              # 是否记录通过的订单
+
+    pre_trade:
+      # --- 仓位规模计算 ---
+      position_sizing:
+        method: fixed_fractional          # fixed_fractional | kelly | volatility_targeting | risk_parity
+        risk_per_trade: 0.01             # 单笔最大风险敞口（占净值 1%）
+        max_leverage: 1.0
+        # method=kelly 时生效
+        kelly_fraction: 0.25             # 半凯利（保守）
+        lookback_trades: 100
+        # method=volatility_targeting 时生效
+        target_annual_vol: 0.15
+        vol_lookback: 60
+        vol_floor: 0.02
+
+      # --- 持仓上限 ---
+      position_limits:
+        max_positions: 10                  # 最大同时持仓数
+        max_position_pct: 0.10           # 单标的占总市值最大 10%
+        min_position_pct: 0.01           # 单标的最小建仓 1%
+        max_sector_pct: 0.30             # 单行业最大 30%
+        max_gross_exposure: 1.0          # 总仓位 / 净值
+        max_net_exposure: 0.30            # 净敞口 / 净值
+        min_cash_pct: 0.10               # 现金保留 ≥ 10%
+
+      # --- 流动性检查 ---
+      liquidity:
+        enabled: true
+        min_avg_daily_volume: 1000000    # 最小日均成交额（元）
+        max_participation_rate: 0.05     # 订单占当日成交量最大 5%
+        min_market_cap: 5000000000        # 最小市值 50 亿
+
+      # --- 标的过滤器 ---
+      filters:
+        enabled: true
+        blacklist_symbols: []             # 禁止交易的标的代码列表
+        blacklist_sectors: []            # 禁止交易的行业列表
+        blacklist_keywords:              # 含这些关键词的标的自动排除
+          - ST
+          - 退市
+          - 暂停上市
+        whitelist_enabled: false         # 启用白名单模式（仅允许以下标的）
+        whitelist_symbols: []
+        exclude_suspended: true           # 排除停牌标的
+        exclude_limit_up_down: true      # 排除已涨停/跌停
+        exclude_new_listing_days: 60      # 上市 < 60 天的新股不参与
+
+    # --- ② 止损止盈：交易执行中 ---
+    stop_profit:
+      stop_loss:
+        enabled: true
+        method: atr                       # fixed | atr | volatility | technical
+        fixed_pct: 0.05                  # method=fixed 时使用，5% 止损
+        atr_period: 14
+        atr_multiplier: 2.0              # 2 倍 ATR
+        atr_min_stop_pct: 0.02           # 止损下限 2%
+        atr_max_stop_pct: 0.10            # 止损上限 10%
+        volatility_lookback: 20
+        volatility_multiplier: 1.5
+        technical_ma_period: 20
+
+      take_profit:
+        enabled: true
+        method: partial                   # fixed | partial | risk_reward
+        fixed_pct: 0.15
+        risk_reward_ratio: 2.0            # method=risk_reward 时，止盈 = 止损 × R:R
+        partial_enabled: true             # 分批止盈
+        partial_levels:                   # 多档止盈
+          - at_pct: 0.05                 # 浮盈 5% 时
+            exit_pct: 0.30               # 平仓 30%
+          - at_pct: 0.10                 # 浮盈 10% 时
+            exit_pct: 0.30               # 平仓 30%
+          - at_pct: 0.20                 # 浮盈 20% 时
+            exit_pct: 1.00               # 剩余全部平仓
+
+      trailing_stop:
+        enabled: true
+        method: pct                      # pct | atr
+        pct_trail_pct: 0.08              # 浮盈回撤 8% 平仓
+        pct_activation_pct: 0.05         # 浮盈 ≥ 5% 才激活
+        atr_period: 14
+        atr_multiplier: 3.0
+        atr_activation_atr: 1.0          # 浮盈 ≥ 1 ATR 后激活
+
+      time_stop:
+        enabled: true
+        max_holding_days: 30             # 持仓超过 30 天无论盈亏平仓
+        reduce_after_days: 20            # 持仓超过 20 天强制减仓 50%
+
+    # --- ③ 熔断：层级化硬约束 ---
+    circuit_breaker:
+      daily_loss:
+        enabled: true
+        max_daily_loss_pct: 0.02         # 日亏 2% 触发
+        action: reduce                   # reduce | pause | liquidate
+        reduce_pct: 0.50                 # action=reduce 时减仓 50%
+
+      weekly_loss:
+        enabled: true
+        max_weekly_loss_pct: 0.05        # 周亏 5% 触发
+        action: pause                    # 暂停新开仓
+        pause_duration_bars: 5
+
+      monthly_loss:
+        enabled: true
+        max_monthly_loss_pct: 0.10       # 月亏 10% 触发
+        action: pause
+        pause_duration_bars: 20
+
+      drawdown:
+        enabled: true
+        max_drawdown_pct: 0.15          # 总回撤 15% 暂停
+        extreme_drawdown_pct: 0.25       # 总回撤 25% 强制清仓
+        cooldown_days: 10                # 暂停期 10 天
+        recovery_enabled: true
+        recovery_threshold_pct: 0.05      # 回撤缩窄到 5% 以内才解除
+        recovery_scale_up_pct: 0.50      # 解除后仓位上限缩为原来的 50%
+
+      kill_switch:
+        enabled: true
+        consecutive_losses: 8            # 连续 8 笔亏损触发
+        max_intraday_trades: 50          # 单日交易笔数上限
+        max_intraday_turnover: 5.0      # 单日换手率上限（5 倍）
+        abnormal_pnl_zscore: 4.0         # 当日 PnL Z-score > 4 视为异常
+        action: liquidate                # liquidate | pause
+        require_manual_reset: true       # 是否需要人工确认才能恢复
+
+    # --- ④ 组合层风控 ---
+    portfolio:
+      exposure:
+        enabled: true
+        rebalance_frequency: daily      # daily | weekly
+        enforce_gross_limit: true
+        enforce_net_limit: true
+        enforce_long_short_balance: true
+        max_long_short_ratio: 2.0        # 多/空 ≤ 2:1
+
+      concentration:
+        enabled: true
+        max_top1_pct: 0.15              # 最大单标的占比 15%
+        max_top3_pct: 0.40               # 前 3 大占比 ≤ 40%
+        hhi_limit: 1500                  # 赫芬达尔指数上限
+
+      correlation:
+        enabled: true
+        max_pairwise_corr: 0.80          # 任意两持仓相关性 < 0.8
+        lookback_days: 60
+        rebalance_threshold: 0.85        # 相关性 > 0.85 强制减仓其一
+        method: rolling                  # rolling | ewma
+
+      factor_exposure:
+        enabled: true
+        beta_max: 0.50
+        beta_target: 0.0
+        size_max: 0.30
+        value_max: 0.30
+        momentum_max: 0.30
+        volatility_max: 0.30
+        neutralization_method: regression # regression | quantile
+
+      risk_budget:
+        enabled: true
+        method: var                      # var | cvar | std
+        confidence_level: 0.95
+        horizon_days: 1
+        max_daily_var_pct: 0.02          # 日 VaR ≤ 2%
+        max_weekly_var_pct: 0.05
+        max_monthly_var_pct: 0.10
+        var_method: historical           # historical | parametric | monte_carlo
+        monte_carlo_simulations: 10000
+
+    # --- ⑤ 异常监控 ---
+    anomaly:
+      trade_anomaly:
+        enabled: true
+        max_order_rate_per_min: 20      # 单分钟最多 20 笔
+        max_cancel_rate: 0.80            # 撤单率上限 80%
+        max_order_size_pct: 0.15        # 单笔订单 ≤ 15% 净值
+        detect_pump_dump: true           # 检测拉高出货
+        pump_dump_window: 5
+        pump_dump_threshold: 0.05       # 5 分钟内涨 5% 标记可疑
+
+      pnl_anomaly:
+        enabled: true
+        rolling_window: 60
+        zscore_threshold: 3.0            # 偏离历史均值 3σ 即告警
+        min_trades_for_stats: 20        # 至少 20 笔交易才启用统计
+        check_drawdown_velocity: true   # 回撤速度监控
+        max_drawdown_velocity: 0.05     # 单日回撤超过 5% 触发
+
+      execution_anomaly:
+        enabled: true
+        max_slippage_pct: 0.005         # 单笔滑点 > 0.5% 告警
+        max_fill_delay_seconds: 5
+        min_fill_rate: 0.95             # 订单成交率 ≥ 95%
+        data_staleness_seconds: 60      # 数据陈旧 > 60s 告警
+
+    # --- ⑥ 告警配置 ---
+    alerting:
+      levels:
+        info:
+          color: blue
+          channels: [log]
+        warning:
+          color: yellow
+          channels: [log, console]
+        alert:
+          color: orange
+          channels: [log, console, email]
+        critical:
+          color: red
+          channels: [log, console, email, sms, webhook]
+
+      triggers:
+        daily_loss_warning:
+          level: warning
+          threshold_pct: 0.015
+        max_drawdown_warning:
+          level: warning
+          threshold_pct: 0.12
+        liquidity_warning:
+          level: warning
+        execution_anomaly:
+          level: alert
+        kill_switch_triggered:
+          level: critical
+
+      channels:
+        email:
+          enabled: false
+          smtp_host: smtp.example.com
+          smtp_port: 587
+          username: ""
+          password: ""
+          from_addr: risk@example.com
+          to_addrs:
+            - trader@example.com
+        sms:
+          enabled: false
+          provider: twilio
+          api_key: ""
+          phone_numbers: []
+        webhook:
+          enabled: false
+          url: ""
+          method: POST
+          timeout_seconds: 5
+
+      rate_limit:
+        enabled: true
+        min_interval_seconds: 60
+        max_alerts_per_hour: 30
+
+# ============================================================
+# 执行器 / 分析器 / 输出
+# ============================================================
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+
+analyzers:
+  - name: performance
+    params:
+      risk_free_rate: 0.03
+
+output:
+  console: true
+  json_path: output/backtest_report.json
+  html_report: output/backtest_report.html
+  risk_report: output/risk_report.html

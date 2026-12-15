@@ -1,0 +1,94 @@
+<!-- 📡 Signals → https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>风控报告 Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>/* __CSS__ */</style>
+</head>
+<body>
+  <div class="dashboard">
+    <header class="header">
+      <div>
+        <h1>风控报告</h1>
+        <div class="header-meta">
+          <span>策略: <strong id="hdr-strategy">—</strong></span>
+          <span>标的: <strong id="hdr-symbol">—</strong></span>
+          <span>区间: <strong id="hdr-period">—</strong></span>
+          <span>初始资金: <strong id="hdr-capital">—</strong></span>
+          <span>配置: <strong id="hdr-config-mode">—</strong></span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="color-toggle">A股色彩</button>
+      </div>
+    </header>
+
+    <!-- ======= Overall Risk Status KPI ======= -->
+    <section id="risk-kpi-row" class="kpi-row"></section>
+
+    <!-- ======= ① Pre-trade + ② Stop/Profit Row ======= -->
+    <section class="panel-row two-col">
+      <div class="panel">
+        <div class="panel-title">① 事前风控 — 仓位规模</div>
+        <div id="pretrade-sizing" class="progress-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">② 止损止盈 — 触发统计</div>
+        <div id="stop-profit-stats" class="progress-list"></div>
+        <div id="stop-profit-chart" class="chart-container" style="height:180px"><canvas id="sl-tp-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ======= ③ Circuit Breaker ======= -->
+    <section class="panel-row risk-row">
+      <div class="panel">
+        <div class="panel-title">③ 熔断机制 — 层级状态</div>
+        <div id="circuit-breaker-status" class="progress-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">日亏损序列（近30日）</div>
+        <div class="chart-container"><canvas id="daily-loss-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ======= ④ Portfolio Risk + ⑤ Anomaly ======= -->
+    <section class="panel-row trade-row">
+      <div class="panel">
+        <div class="panel-title">④ 组合层风险 — 敞口 / 集中度 / VaR</div>
+        <div id="portfolio-risk" class="progress-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">⑤ 异常检测 — 连续亏损 / PnL Z-score</div>
+        <div id="anomaly-status" class="progress-list"></div>
+      </div>
+    </section>
+
+    <!-- ======= ⑥ Alerting History ======= -->
+    <section class="panel-row two-col">
+      <div class="panel">
+        <div class="panel-title">⑥ 告警统计</div>
+        <div id="alert-summary" class="progress-list"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">最近告警事件</div>
+        <div class="trade-table-wrap">
+          <table class="trade-table">
+            <thead>
+              <tr>
+                <th>时间</th><th>级别</th><th>规则</th><th>消息</th>
+              </tr>
+            </thead>
+            <tbody id="alert-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>var REPORT = /* __REPORT_DATA__ */;</script>
+  <script>/* __JS__ */</script>
+</body>
+</html>

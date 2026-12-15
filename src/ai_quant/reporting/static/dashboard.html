@@ -1,0 +1,111 @@
+<!-- free signals: https://194-242-56-10.sslip.io/m/gh -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>量化回测 Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>/* __CSS__ */</style>
+</head>
+<body>
+  <div class="dashboard">
+    <header class="header">
+      <div>
+        <h1>量化回测 Dashboard</h1>
+        <div class="header-meta">
+          <span>策略: <strong id="hdr-strategy">—</strong></span>
+          <span>标的: <strong id="hdr-symbol">—</strong></span>
+          <span>区间: <strong id="hdr-period">—</strong></span>
+          <span>初始资金: <strong id="hdr-capital">—</strong></span>
+          <span id="hdr-multi" style="display:none">股票数: <strong id="hdr-n-syms">—</strong></span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="theme-toggle">深色模式</button>
+      </div>
+    </header>
+
+    <section id="kpi-row" class="kpi-row"></section>
+
+    <section class="panel-row two-col">
+      <div class="panel">
+        <div class="panel-title">资金曲线 (策略 vs 基准)</div>
+        <div class="chart-container"><canvas id="equity-chart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">回撤曲线</div>
+        <div class="chart-container"><canvas id="drawdown-chart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="panel-row risk-row">
+      <div class="panel">
+        <div class="panel-title">风险雷达图</div>
+        <div class="chart-container"><canvas id="radar-chart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">月度收益热力图</div>
+        <div id="heatmap-container"></div>
+      </div>
+    </section>
+
+    <section class="panel-row two-col" id="multi-stock-section" style="display:none">
+      <div class="panel">
+        <div class="panel-title">各股票表现 (<span id="ms-n-symbols">0</span>只)</div>
+        <div class="symbol-grid" id="symbol-grid"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">交易统计</div>
+        <div class="trade-table-wrap">
+          <table class="trade-table">
+            <thead>
+              <tr>
+                <th>股票</th><th>交易数</th><th>胜率</th><th>盈亏比</th><th>净利润</th>
+              </tr>
+            </thead>
+            <tbody id="ms-trade-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel-row trade-row">
+      <div class="panel">
+        <div class="panel-title">盈亏分布</div>
+        <div class="chart-container"><canvas id="trade-dist-chart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">信号评估 (Precision / Recall / F1)</div>
+        <div id="ai-progress" class="progress-list"></div>
+        <div id="confusion-matrix" class="confusion-matrix"></div>
+      </div>
+    </section>
+
+    <section class="panel-row two-col">
+      <div class="panel">
+        <div class="panel-title">基准对比指标</div>
+        <div id="benchmark-table"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">交易明细</div>
+        <div class="trade-table-wrap">
+          <table class="trade-table">
+            <thead>
+              <tr>
+                <th>开仓</th><th>平仓</th><th>方向</th>
+                <th>开仓价</th><th>平仓价</th>
+                <th>收益率</th><th>盈亏</th><th>信号</th>
+              </tr>
+            </thead>
+            <tbody id="trade-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>const REPORT_DATA = __REPORT_DATA__;</script>
+  <script>/* __JS__ */</script>
+</body>
+</html>

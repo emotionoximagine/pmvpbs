@@ -1,0 +1,320 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+﻿# ============================================================
+# ai_quant/config_t3time_risk_full.yaml
+# T3Time 2025年测试集 + 完整生产级风控
+# 使用方式：python -m ai_quant.main src/ai_quant/config_t3time_risk_full.yaml
+# ============================================================
+
+global:
+  initial_capital: 1000000
+  commission_rate: 0.0003
+  slippage: 0.0001
+  risk_free_rate: 0.03
+  log_level: INFO
+
+data_source:
+  name: t3time_csv
+  params:
+    csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+    price_csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025_simple.csv
+    split: test
+    year: null                   # test 集已覆盖 2025（含 warmup 窗口）
+    target_symbol: "000001.SZ"
+    seq_len: 96
+    pred_len: 96
+
+strategies:
+  - name: t3time
+    params:
+      csv_path: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B/dataset/hs300_2022_2025.csv
+      embeddings_dir: d:/Projects-TJ/quant_framework/data/embeddings/test
+      t3time_model_dir: d:/Projects-TJ/T3Time-main-20260227-qwen1.5B
+      model_path: d:/Projects-TJ/quant_framework/models/best_model.pth
+      split: test
+      seq_len: 96
+      pred_len: 96
+      num_nodes: 358
+      d_llm: 1024
+      channel: 64
+      e_layer: 2
+      d_layer: 2
+      d_ff: 512
+      head: 8
+      dropout_n: 0.2
+      target_node: 0
+      confidence_threshold: 0.40
+      prediction_threshold: 0.001
+      device: cpu
+
+# ============================================================
+# 完整风控配置 — 六大维度
+# ============================================================
+risk_manager:
+  name: full
+  params:
+    # Legacy flat params (backward compatibility)
+    risk_per_trade: 0.02
+    stop_loss_pct: 0.05
+    take_profit_pct: 0.15
+    max_positions: 3
+    max_drawdown_pct: 0.30
+
+  full_params:
+    enabled: true
+    fail_safe: deny
+    audit_log: ./logs/risk_audit.log
+    log_blocked_signals: true
+    log_passed_orders: false
+
+    # --- ① 事前风控 ---
+    pre_trade:
+      position_sizing:
+        method: fixed_fractional
+        risk_per_trade: 0.02
+        max_leverage: 1.0
+        kelly_fraction: 0.25
+        lookback_trades: 100
+        target_annual_vol: 0.15
+        vol_lookback: 60
+        vol_floor: 0.02
+
+      position_limits:
+        max_positions: 3
+        max_position_pct: 0.20
+        min_position_pct: 0.05
+        max_sector_pct: 1.0
+        max_gross_exposure: 1.0
+        max_net_exposure: 0.30
+        min_cash_pct: 0.10
+
+      liquidity:
+        enabled: false
+        min_avg_daily_volume: 0
+        max_participation_rate: 0.05
+        min_market_cap: 0
+
+      filters:
+        enabled: false
+        blacklist_symbols: []
+        blacklist_sectors: []
+        blacklist_keywords: []
+        whitelist_enabled: false
+        whitelist_symbols: []
+        exclude_suspended: false
+        exclude_limit_up_down: false
+        exclude_new_listing_days: 0
+
+    # --- ② 止损止盈 ---
+    stop_profit:
+      stop_loss:
+        enabled: true
+        method: atr
+        fixed_pct: 0.05
+        atr_period: 14
+        atr_multiplier: 2.0
+        atr_min_stop_pct: 0.02
+        atr_max_stop_pct: 0.10
+        volatility_lookback: 20
+        volatility_multiplier: 1.5
+        technical_ma_period: 20
+
+      take_profit:
+        enabled: true
+        method: fixed
+        fixed_pct: 0.15
+        risk_reward_ratio: 2.0
+        partial_enabled: false
+        partial_levels: []
+
+      trailing_stop:
+        enabled: true
+        method: pct
+        pct_trail_pct: 0.08
+        pct_activation_pct: 0.05
+        atr_period: 14
+        atr_multiplier: 3.0
+        atr_activation_atr: 1.0
+
+      time_stop:
+        enabled: true
+        max_holding_days: 30
+        reduce_after_days: 20
+
+    # --- ③ 熔断 ---
+    circuit_breaker:
+      daily_loss:
+        enabled: true
+        max_daily_loss_pct: 0.02
+        action: reduce
+        reduce_pct: 0.50
+
+      weekly_loss:
+        enabled: true
+        max_weekly_loss_pct: 0.05
+        action: pause
+        pause_duration_bars: 5
+
+      monthly_loss:
+        enabled: true
+        max_monthly_loss_pct: 0.10
+        action: pause
+        pause_duration_bars: 20
+
+      drawdown:
+        enabled: true
+        max_drawdown_pct: 0.15
+        extreme_drawdown_pct: 0.25
+        cooldown_days: 10
+        recovery_enabled: true
+        recovery_threshold_pct: 0.05
+        recovery_scale_up_pct: 0.50
+
+      kill_switch:
+        enabled: true
+        consecutive_losses: 8
+        max_intraday_trades: 50
+        max_intraday_turnover: 5.0
+        abnormal_pnl_zscore: 4.0
+        action: liquidate
+        require_manual_reset: false
+
+    # --- ④ 组合层 ---
+    portfolio:
+      exposure:
+        enabled: true
+        rebalance_frequency: daily
+        enforce_gross_limit: true
+        enforce_net_limit: true
+        enforce_long_short_balance: false
+        max_long_short_ratio: 2.0
+
+      concentration:
+        enabled: true
+        max_top1_pct: 0.50
+        max_top3_pct: 1.0
+        hhi_limit: 10000
+
+      correlation:
+        enabled: false
+        max_pairwise_corr: 0.80
+        lookback_days: 60
+        rebalance_threshold: 0.85
+        method: rolling
+
+      factor_exposure:
+        enabled: false
+        beta_max: 0.50
+        beta_target: 0.0
+        size_max: 0.30
+        value_max: 0.30
+        momentum_max: 0.30
+        volatility_max: 0.30
+        neutralization_method: regression
+
+      risk_budget:
+        enabled: true
+        method: var
+        confidence_level: 0.95
+        horizon_days: 1
+        max_daily_var_pct: 0.02
+        max_weekly_var_pct: 0.05
+        max_monthly_var_pct: 0.10
+        var_method: historical
+        monte_carlo_simulations: 10000
+
+    # --- ⑤ 异常检测 ---
+    anomaly:
+      trade_anomaly:
+        enabled: true
+        max_order_rate_per_min: 20
+        max_cancel_rate: 0.80
+        max_order_size_pct: 0.30
+        detect_pump_dump: false
+        pump_dump_window: 5
+        pump_dump_threshold: 0.05
+
+      pnl_anomaly:
+        enabled: true
+        rolling_window: 60
+        zscore_threshold: 3.0
+        min_trades_for_stats: 5
+        check_drawdown_velocity: true
+        max_drawdown_velocity: 0.05
+
+      execution_anomaly:
+        enabled: true
+        max_slippage_pct: 0.005
+        max_fill_delay_seconds: 5
+        min_fill_rate: 0.95
+        data_staleness_seconds: 60
+
+    # --- ⑥ 告警 ---
+    alerting:
+      levels:
+        info:
+          color: blue
+          channels: [log]
+        warning:
+          color: yellow
+          channels: [log, console]
+        alert:
+          color: orange
+          channels: [log, console]
+        critical:
+          color: red
+          channels: [log, console, email]
+
+      triggers:
+        daily_loss_warning:
+          level: warning
+          threshold_pct: 0.015
+        max_drawdown_warning:
+          level: warning
+          threshold_pct: 0.12
+        kill_switch_triggered:
+          level: critical
+
+      channels:
+        email:
+          enabled: false
+          smtp_host: ""
+          smtp_port: 587
+          username: ""
+          password: ""
+          from_addr: risk@example.com
+          to_addrs: []
+        sms:
+          enabled: false
+          provider: twilio
+          api_key: ""
+          phone_numbers: []
+        webhook:
+          enabled: false
+          url: ""
+          method: POST
+          timeout_seconds: 5
+
+      rate_limit:
+        enabled: true
+        min_interval_seconds: 60
+        max_alerts_per_hour: 30
+
+# ============================================================
+# 执行器 / 分析器 / 输出
+# ============================================================
+executor:
+  name: backtest
+  params:
+    commission_rate: 0.0003
+    slippage: 0.0001
+
+analyzers:
+  - name: performance
+    params:
+      risk_free_rate: 0.03
+
+output:
+  console: true
+  json_path: output/t3time_2025_risk_report.json
+  html_report: output/t3time_2025_report.html
+  risk_report: output/t3time_2025_risk_report.html
